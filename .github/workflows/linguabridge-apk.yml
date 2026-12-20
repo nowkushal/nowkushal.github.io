@@ -59,7 +59,7 @@ jobs:
           from pathlib import Path
           root=Path('LinguaBridgeAndroid/app')
           p=root/'build.gradle'
-          p.write_text(p.read_text().replace('versionCode 5','versionCode 10').replace("versionName '0.5'","versionName '0.10'")+"\ndependencies { implementation 'com.google.mlkit:translate:17.0.3' }\n")
+          p.write_text(p.read_text().replace('versionCode 5','versionCode 11').replace("versionName '0.5'","versionName '0.11'")+"\ndependencies { implementation 'com.google.mlkit:translate:17.0.3' }\n")
           p=root/'src/main/java/com/linguabridge/app/MainActivity.java'
           s=p.read_text()
           s=s.replace('class Bridge {','''class Bridge {
@@ -97,7 +97,7 @@ jobs:
           window.englishTranslationResult=(id,output,error)=>{if(id!==String(translationSeq)||$('voiceText')!==translationPanel)return;if(error.startsWith('@')){$('voiceResult').textContent=error.slice(1);return;}clearTimeout(translationTimer);translationPanel.value=error?'':output;$('voiceResult').textContent=error||'English translation complete.';if(error){const b=document.createElement('button');b.textContent='Retry translation';b.onclick=()=>{if(lastTranslation)requestEnglish(lastTranslation.lang,lastTranslation.input,lastTranslation.panel);};$('voiceResult').appendChild(b);}translationSeq++;};
           function useVoice(){''')
           s=s.replace("if(current==='Tamil to English'){$('tamilInput').value=t;showTamil();$('voiceResult').innerHTML=gloss(translateTamil(t));return;}","if(current==='Tamil to English'){$('voiceResult').textContent='English translation complete.';return;}")
-          s=s.replace('v0.5','v0.10')
+          s=s.replace('v0.5','v0.11')
           p.write_text(s)
           PY
       - name: Fix native session lifecycle
@@ -118,6 +118,27 @@ jobs:
           replace('if(recognizer!=null)recognizer.destroy(); final int id=++session;', 'final int id=++session;if(recognizer!=null){recognizer.destroy();recognizer=null;}')
           p.write_text(s)
           PY
+      - name: Preserve English sentences across recognition sessions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('LinguaBridgeAndroid/app/src/main/assets/index.html')
+          s=p.read_text()
+          a=s.index('let translationSeq=0,translationPanel=')
+          b=s.index('function useVoice(){',a)
+          s=s[:a]+'''let translationSeq=0,translationTimer=null,translationQueue=[],activeTranslation=null;
+          function clearEnglish(){clearTimeout(translationTimer);translationSeq++;translationQueue=[];activeTranslation=null;$('voiceText').value='';$('voiceResult').textContent='';}
+          function requestEnglish(lang,input,panel){if(!input.trim())return;translationQueue.push({lang,input,panel});pumpEnglish();}
+          function pumpEnglish(){if(activeTranslation||!translationQueue.length)return;const item=translationQueue.shift();if(item.panel!==$('voiceText')){pumpEnglish();return;}const id=String(++translationSeq);activeTranslation={...item,id};translationTimer=setTimeout(()=>window.englishTranslationResult(id,'','Translation timed out.'),120000);$('voiceResult').textContent='Translating to English…';try{if(window.NativeSpeech&&NativeSpeech.translate)NativeSpeech.translate(item.lang,item.input,id);else window.englishTranslationResult(id,item.lang.startsWith('en')?item.input:'',item.lang.startsWith('en')?'':'Translation requires Android.');}catch(e){window.englishTranslationResult(id,'',String(e));}}
+          window.englishTranslationResult=(id,output,error)=>{const item=activeTranslation;if(!item||id!==item.id)return;if(error.startsWith('@')){if(item.panel===$('voiceText'))$('voiceResult').textContent=error.slice(1);return;}clearTimeout(translationTimer);activeTranslation=null;if(item.panel===$('voiceText')){if(!error&&output)item.panel.value+=(item.panel.value?'\\n':'')+output;$('voiceResult').textContent=error||'English translation complete.';if(error){const b=document.createElement('button');b.textContent='Retry sentence';b.onclick=()=>requestEnglish(item.lang,item.input,item.panel);$('voiceResult').appendChild(b);}}pumpEnglish();};
+          '''+s[b:]
+          # Native recognition produces one final event per session; do not clear the panel on each event.
+          old="let final='';$('voiceText').value='';const requestPanel=$('voiceText');"
+          assert s.count(old)==1
+          s=s.replace(old,"let final='';const requestPanel=$('voiceText');")
+          assert 'item.panel.value+=' in s
+          p.write_text(s)
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -135,15 +156,15 @@ jobs:
         run: gradle --no-daemon -Pandroid.useAndroidX=true :app:assembleDebug
       - name: Verify APK
         run: |
-          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.10.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.10.apk
-          sha256sum LinguaBridge-v0.10.apk > LinguaBridge-v0.10.apk.sha256
+          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.11.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.11.apk
+          sha256sum LinguaBridge-v0.11.apk > LinguaBridge-v0.11.apk.sha256
       - name: Publish test release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=linguabridge-v0.10
+          tag=linguabridge-v0.11
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.10 (test)' --notes 'Debug-signed test APK; On-device English translation with ML Kit for supported languages. First-use model download and device testing required.' --prerelease
+            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.11 (test)' --notes 'Debug-signed test APK; On-device English translation with ML Kit for supported languages. First-use model download and device testing required.' --prerelease
           fi
-          gh release upload "$tag" LinguaBridge-v0.10.apk LinguaBridge-v0.10.apk.sha256 --clobber
+          gh release upload "$tag" LinguaBridge-v0.11.apk LinguaBridge-v0.11.apk.sha256 --clobber
