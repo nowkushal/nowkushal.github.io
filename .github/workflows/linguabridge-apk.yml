@@ -160,6 +160,34 @@ jobs:
           s=s.replace('No speech detected. Retrying once…','Reconnecting microphone…')
           p.write_text(s)
           PY
+      - name: Prevent repeated translation of partial speech events
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('LinguaBridgeAndroid/app/src/main/assets/index.html')
+          s=p.read_text()
+          # Native bridge emits one final event per recognition session.
+          # Translate only that event, never the cumulative Web Speech result list.
+          old="if(final){requestEnglish(r.lang||document.querySelector('#voiceLang')?.value||'ta-IN',final,requestPanel);}"
+          assert s.count(old)==1
+          s=s.replace(old,"if(!window.NativeSpeech&&final){requestEnglish(r.lang||document.querySelector('#voiceLang')?.value||'ta-IN',final,requestPanel);}")
+          # Route final native events directly, bypassing cumulative result callbacks for the main panel.
+          import re
+          m=re.search(r'window\.nativeSpeechEvent\s*=\s*[\s\S]{0,1000}',s)
+          assert m, 'native bridge missing'
+          print(m.group(0))
+          s+='''
+          <script>
+          (()=>{const original=window.nativeSpeechEvent;window.nativeSpeechEvent=function(kind,value){
+          if(kind==='final'&&document.getElementById('voiceText')&&document.getElementById('voiceLang')){
+          requestEnglish(document.getElementById('voiceLang').value,value,document.getElementById('voiceText'));
+          }
+          return original.apply(this,arguments);
+          };})();
+          </script>
+          '''
+          p.write_text(s)
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
