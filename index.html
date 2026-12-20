@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a2b">
+  <meta name="description" content="Kushal's technical reference: DevOps, cloud, Kubernetes, GitOps, software, and data projects.">
+  <title>Kushal | Technical Portfolio</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #152238;
+      --muted: #59677b;
+      --paper: #f5f7fb;
+      --card: #fff;
+      --line: #e1e7f0;
+      --blue: #2459d3;
+      --navy: #101a2b;
+      --mint: #b6f2d5;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.65; }
+    a { color: inherit; }
+    .topbar { background: var(--navy); color: #eaf0fb; }
+    .nav, .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
+    .nav { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .brand { font-weight: 750; letter-spacing: -.03em; text-decoration: none; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 22px; font-size: .9rem; }
+    .nav-links a { color: #c5d0e2; text-decoration: none; }
+    .nav-links a:hover, .nav-links a:focus-visible { color: white; }
+    .hero { background: radial-gradient(ellipse at 82% 0%, #243d65 0, transparent 38%), var(--navy); color: white; padding: 82px 0 92px; }
+    .hero-inner { max-width: 760px; }
+    .eyebrow { color: var(--mint); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 12px 0 16px; max-width: 700px; font-size: clamp(2.7rem, 7vw, 5rem); letter-spacing: -.065em; line-height: 1.03; }
+    .hero p { max-width: 650px; margin: 0; color: #c8d3e4; font-size: clamp(1.05rem, 2vw, 1.2rem); }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; padding: 0 18px; border: 1px solid #53627a; border-radius: 9px; color: white; font-weight: 650; text-decoration: none; }
+    .button.primary { border-color: var(--mint); background: var(--mint); color: #10251c; }
+    .button:hover { transform: translateY(-1px); }
+    main { padding: 68px 0 76px; }
+    section + section { margin-top: 68px; }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+    h2 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.2rem); letter-spacing: -.04em; line-height: 1.2; }
+    .section-heading p { max-width: 520px; margin: 0; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .card { display: flex; flex-direction: column; min-height: 208px; padding: 22px; border: 1px solid var(--line); border-radius: 13px; background: var(--card); box-shadow: 0 6px 24px #15223808; }
+    .tag { align-self: flex-start; margin-bottom: 13px; padding: 3px 9px; border-radius: 100px; background: #edf2ff; color: #254caa; font-size: .72rem; font-weight: 700; }
+    h3 { margin: 0 0 8px; font-size: 1.12rem; letter-spacing: -.02em; }
+    .card p { flex: 1; margin: 0 0 18px; color: var(--muted); font-size: .92rem; }
+    .card a { color: var(--blue); font-size: .9rem; font-weight: 700; text-decoration: none; }
+    .card a:hover { text-decoration: underline; }
+    .note { display: grid; grid-template-columns: auto 1fr; gap: 16px; padding: 24px; border: 1px solid #d5e4ff; border-radius: 13px; background: #edf4ff; }
+    .note-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 10px; background: #dce8ff; color: #214eae; font-weight: 800; }
+    .note h3 { margin: 0 0 5px; }
+    .note p { margin: 0; color: #465872; }
+    .note code { font-size: .9em; }
+    footer { border-top: 1px solid var(--line); padding: 25px 0; color: var(--muted); font-size: .88rem; }
+    footer .wrap { display: flex; justify-content: space-between; gap: 12px; }
+    :focus-visible { outline: 3px solid #5a8bff; outline-offset: 3px; }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .section-heading { align-items: start; flex-direction: column; }
+    }
+    @media (max-width: 520px) {
+      .nav, .wrap { width: min(100% - 32px, 1080px); }
+      .nav { min-height: 60px; }
+      .nav-links { gap: 12px; font-size: .82rem; }
+      .hero { padding: 64px 0 72px; }
+      main { padding: 52px 0; }
+      .grid { grid-template-columns: 1fr; }
+      .card { min-height: 180px; }
+      footer .wrap { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="nav" aria-label="Main navigation">
+      <a class="brand" href="#home">Kushal / Technical Portfolio</a>
+      <div class="nav-links">
+        <a href="#projects">Projects</a>
+        <a href="#reference">Access &amp; sharing</a>
+        <a href="https://github.com/nowkushal">GitHub profile</a>
+      </div>
+    </nav>
+  </header>
+  <div class="hero" id="home">
+    <div class="wrap hero-inner">
+      <div class="eyebrow">A practical technical reference</div>
+      <h1>Building, learning, and sharing in the cloud.</h1>
+      <p>Explore selected work and learning resources across DevOps, Kubernetes, GitOps, cloud infrastructure, software development, and data.</p>
+      <div class="actions">
+        <a class="button primary" href="#projects">Explore projects</a>
+        <a class="button" href="https://github.com/nowkushal">View GitHub profile <span aria-hidden="true">&nbsp;↗</span></a>
+      </div>
+    </div>
+  </div>
+  <main class="wrap">
+    <section id="projects" aria-labelledby="projects-title">
+      <div class="section-heading">
+        <h2 id="projects-title">Selected projects &amp; references</h2>
+        <p>A curated starting point. Open a repository for its source, documentation, and setup instructions.</p>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <span class="tag">Kubernetes · GitOps</span>
+          <h3>Argo CD: In One Shot</h3>
+          <p>A step-by-step reference for learning and implementing Argo CD.</p>
+          <a href="https://github.com/nowkushal/argocd-in-one-shot">Browse the guide <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="card">
+          <span class="tag">Kubernetes · Demos</span>
+          <h3>Argo CD demos</h3>
+          <p>Deployment examples and demonstrations from a DevOps learning journey.</p>
+          <a href="https://github.com/nowkushal/argocd-demos">Browse the demos <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="card">
+          <span class="tag">Infrastructure as code</span>
+          <h3>Terraform AWS VPC</h3>
+          <p>A Terraform module for creating AWS VPC resources.</p>
+          <a href="https://github.com/nowkushal/terraform-aws-vpc">Browse the module <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="card">
+          <span class="tag">Kubernetes · Containers</span>
+          <h3>Kind voting app</h3>
+          <p>A distributed containerized application for Kubernetes and Docker learning.</p>
+          <a href="https://github.com/nowkushal/nowkushal-k8s-kind-voting-app">Browse the project <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="card">
+          <span class="tag">Cloud · DevOps</span>
+          <h3>DevOps documents</h3>
+          <p>A collection of technical notes and reference material.</p>
+          <a href="https://github.com/nowkushal/DevOps-Documents">Browse the documents <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="card">
+          <span class="tag">Data · Engineering</span>
+          <h3>Data engineering tools</h3>
+          <p>A curated list of data engineering tools for software developers.</p>
+          <a href="https://github.com/nowkushal/kushal-data-engineering">Browse the collection <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="card">
+          <span class="tag">Application development</span>
+          <h3>Java demo app</h3>
+          <p>A sample Spring Boot app for learning deployment with Azure, Docker, and more.</p>
+          <a href="https://github.com/nowkushal/kushal_java-demoapp">Browse the app source <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="card">
+          <span class="tag">Data · Analytics</span>
+          <h3>US regional sales analysis</h3>
+          <p>Sales data exploration, visualizations, and an interactive Tableau dashboard.</p>
+          <a href="https://github.com/nowkushal/US-Regional-Sales-Analysis">Browse the analysis <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="card">
+          <span class="tag">APIs · GitOps</span>
+          <h3>Score API Argo CD demo</h3>
+          <p>A project demonstrating an API deployment workflow with Argo CD.</p>
+          <a href="https://github.com/nowkushal/score-api-argocd-demo">Browse the project <span aria-hidden="true">↗</span></a>
+        </article>
+      </div>
+    </section>
+    <section id="reference" aria-labelledby="reference-title">
+      <div class="section-heading">
+        <h2 id="reference-title">Sharing apps safely</h2>
+      </div>
+      <aside class="note">
+        <div class="note-icon" aria-hidden="true">i</div>
+        <div>
+          <h3>This portfolio is public; app access is separate.</h3>
+          <p>Anyone can view this page and its linked public repositories. GitHub Pages does not provide sign-in protection for individual apps. To make a deployed app available only to you, configure authentication on that app (for example, GitHub OAuth) and allowlist the GitHub account <code>nowkushal</code>. Do not put passwords, tokens, or other secrets in this public repository.</p>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© Kushal · Built with GitHub Pages</span>
+      <a href="https://github.com/nowkushal">github.com/nowkushal</a>
+    </div>
+  </footer>
+</body>
+</html>
