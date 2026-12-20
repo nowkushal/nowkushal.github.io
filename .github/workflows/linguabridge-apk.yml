@@ -112,7 +112,7 @@ jobs:
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Compile APK
         working-directory: LinguaBridgeAndroid
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon -Pandroid.useAndroidX=true :app:assembleDebug
       - name: Verify APK
         run: |
           cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.6.apk
