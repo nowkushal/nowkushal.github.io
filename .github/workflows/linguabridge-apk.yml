@@ -23,6 +23,36 @@ jobs:
           if [ ! -f LinguaBridgeAndroid/app/build.gradle ]; then
             unzip -o LinguaBridge_GitHub_APK_Build.zip 'LinguaBridgeAndroid/*'
           fi
+      - name: Upgrade speech and language selection
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('LinguaBridgeAndroid/app')
+          p=root/'build.gradle'
+          p.write_text(p.read_text().replace('versionCode 4','versionCode 5').replace("versionName '0.4'","versionName '0.5'"))
+          p=root/'src/main/java/com/linguabridge/app/MainActivity.java'
+          s=p.read_text()
+          s=s.replace('int session;', 'int session; int retries; boolean stopping;')
+          s=s.replace('else listen(lang);','else {retries=0; stopping=false; listen(lang);}')
+          s=s.replace('if(recognizer!=null)recognizer.stopListening();','stopping=true;if(recognizer!=null)recognizer.stopListening();')
+          s=s.replace('pending=null;session++;','pending=null;stopping=true;session++;')
+          s=s.replace('if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)listen(l);','if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){retries=0;stopping=false;listen(l);}')
+          s=s.replace('public void onRmsChanged(float f){}','public void onRmsChanged(float f){if(id==session)emit("level",Float.toString(f));}')
+          s=s.replace('if(id==session){emit("error",e==9', 'if(id==session){if(!stopping&&(e==6||e==7||e==8)&&retries++<1){emit("retry","");new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(id==session&&!stopping)listen(lang);},500);return;}emit("error",e==9')
+          s=s.replace('i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);','i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,3);')
+          p.write_text(s)
+          p=root/'src/main/assets/index.html'
+          s=p.read_text()
+          langs={'bn-IN':'Bengali (India)','bn-BD':'Bengali (Bangladesh)','hi-IN':'Hindi','ne-NP':'Nepali','ru-RU':'Russian','fr-FR':'French','de-DE':'German','es-ES':'Spanish','it-IT':'Italian','pt-PT':'Portuguese','nl-NL':'Dutch','pl-PL':'Polish','uk-UA':'Ukrainian','cs-CZ':'Czech','sk-SK':'Slovak','hu-HU':'Hungarian','ro-RO':'Romanian','bg-BG':'Bulgarian','el-GR':'Greek','sv-SE':'Swedish','da-DK':'Danish','nb-NO':'Norwegian','fi-FI':'Finnish','is-IS':'Icelandic','et-EE':'Estonian','lv-LV':'Latvian','lt-LT':'Lithuanian','hr-HR':'Croatian','sr-RS':'Serbian','sl-SI':'Slovenian','sq-AL':'Albanian','mk-MK':'Macedonian','bs-BA':'Bosnian','mt-MT':'Maltese','ga-IE':'Irish','cy-GB':'Welsh','ca-ES':'Catalan','eu-ES':'Basque','gl-ES':'Galician','be-BY':'Belarusian','tr-TR':'Turkish','hy-AM':'Armenian','ka-GE':'Georgian','lb-LU':'Luxembourgish','rm-CH':'Romansh','fo-FO':'Faroese','en-GB':'English (UK)'}
+          options=''.join('<option value="'+k+'">'+v+'</option>' for k,v in langs.items())
+          s=s.replace('<option value="ta-MY">Tamil (Malaysia)</option></select>','<option value="ta-MY">Tamil (Malaysia)</option>'+options+'</select>')
+          s=s.replace("else if(kind==='error')r.onerror", "else if(kind==='level'){const el=document.getElementById('voiceLevel');if(el)el.value=Math.max(0,Math.min(12,Number(value)));}else if(kind==='retry'){const el=document.getElementById('voiceStatus')||document.getElementById('crowdStatus');if(el)el.textContent='No speech detected. Retrying once…';}else if(kind==='error')r.onerror")
+          s=s.replace('Use the localhost launcher for reliable permission handling.','On Android, select your spoken language and wait for Listening before speaking. Language availability depends on your installed speech service.')
+          s=s.replace('<p id="voiceStatus" role="status">Ready</p>','<p id="voiceStatus" role="status">Ready</p><label>Microphone signal</label><meter id="voiceLevel" min="0" max="12" value="0"></meter><p class="muted">Non-Tamil languages support transcription testing only. Tamil dictionary translation remains limited.</p>')
+          s=s.replace('if(window.NativeSpeech)return "Android speech error: "+code+". Check app microphone permission, installed speech service and network.";','if(window.NativeSpeech)return code==="no-speech"||code==="android-error-6"?"No speech detected. Select your spoken language, tap Start and speak after Listening appears. Check microphone signal and Android speech service.":"Android speech error: "+code+". Check installed speech service, language support and network.";')
+          s=s.replace('v0.5','v0.5')
+          p.write_text(s)
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -40,15 +70,15 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         run: |
-          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.4.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.4.apk
-          sha256sum LinguaBridge-v0.4.apk > LinguaBridge-v0.4.apk.sha256
+          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.5.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.5.apk
+          sha256sum LinguaBridge-v0.5.apk > LinguaBridge-v0.5.apk.sha256
       - name: Publish test release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=linguabridge-v0.4
+          tag=linguabridge-v0.5
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.4 (test)' --notes 'Debug-signed test APK; limited dictionary translation and device-dependent speech recognition.' --prerelease
+            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.5 (test)' --notes 'Debug-signed test APK; Expanded speech locale selection, signal meter and bounded retry; Tamil dictionary translation only. Device testing required.' --prerelease
           fi
-          gh release upload "$tag" LinguaBridge-v0.4.apk LinguaBridge-v0.4.apk.sha256 --clobber
+          gh release upload "$tag" LinguaBridge-v0.5.apk LinguaBridge-v0.5.apk.sha256 --clobber
