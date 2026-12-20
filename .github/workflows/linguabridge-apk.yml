@@ -6,6 +6,7 @@ on:
     paths:
       - LinguaBridge_GitHub_APK_Build.zip
       - LinguaBridgeAndroid/**
+      - .github/workflows/linguabridge-apk.yml
 permissions:
   contents: write
 concurrency:
@@ -29,6 +30,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Compile APK
