@@ -59,7 +59,7 @@ jobs:
           from pathlib import Path
           root=Path('LinguaBridgeAndroid/app')
           p=root/'build.gradle'
-          p.write_text(p.read_text().replace('versionCode 5','versionCode 9').replace("versionName '0.5'","versionName '0.9'")+"\ndependencies { implementation 'com.google.mlkit:translate:17.0.3' }\n")
+          p.write_text(p.read_text().replace('versionCode 5','versionCode 10').replace("versionName '0.5'","versionName '0.10'")+"\ndependencies { implementation 'com.google.mlkit:translate:17.0.3' }\n")
           p=root/'src/main/java/com/linguabridge/app/MainActivity.java'
           s=p.read_text()
           s=s.replace('class Bridge {','''class Bridge {
@@ -97,36 +97,25 @@ jobs:
           window.englishTranslationResult=(id,output,error)=>{if(id!==String(translationSeq)||$('voiceText')!==translationPanel)return;if(error.startsWith('@')){$('voiceResult').textContent=error.slice(1);return;}clearTimeout(translationTimer);translationPanel.value=error?'':output;$('voiceResult').textContent=error||'English translation complete.';if(error){const b=document.createElement('button');b.textContent='Retry translation';b.onclick=()=>{if(lastTranslation)requestEnglish(lastTranslation.lang,lastTranslation.input,lastTranslation.panel);};$('voiceResult').appendChild(b);}translationSeq++;};
           function useVoice(){''')
           s=s.replace("if(current==='Tamil to English'){$('tamilInput').value=t;showTamil();$('voiceResult').innerHTML=gloss(translateTamil(t));return;}","if(current==='Tamil to English'){$('voiceResult').textContent='English translation complete.';return;}")
-          s=s.replace('v0.5','v0.9')
+          s=s.replace('v0.5','v0.10')
           p.write_text(s)
           PY
-      - name: Native continuous recognition and queued translation
+      - name: Fix native session lifecycle
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p=Path('LinguaBridgeAndroid/app/src/main/java/com/linguabridge/app/MainActivity.java')
           s=p.read_text()
-          import re
-          # Inspect actual callbacks before applying native session changes.
-          print(s)
-          old='public void onResults(Bundle'
-          assert old in s
-          # Restart only after terminal callbacks, using the current session token.
-          s=s.replace('int retries; boolean stopping;', 'int retries; boolean stopping; boolean continuous;')
-          s=s.replace('retries=0; stopping=false; listen(lang);','retries=0; stopping=false; continuous=true; listen(lang);')
-          s=s.replace('retries=0;stopping=false;listen(l);','retries=0;stopping=false;continuous=true;listen(l);')
-          s=s.replace('stopping=true;', 'stopping=true;continuous=false;')
-          # Insert restart after final result callback without changing its existing output.
-          start=s.index(old)
-          brace=s.index('{',start)
-          depth=1; end=brace+1
-          while depth:
-              if s[end]=='{': depth+=1
-              elif s[end]=='}': depth-=1
-              end+=1
-          restart='if(id==session&&continuous&&!stopping){new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(id==session&&continuous&&!stopping)listen(lang);},700);}'
-          s=s[:end-1]+restart+s[end-1:]
-          s=s.replace('!stopping&&(e==6||e==7||e==8)&&retries++<1','continuous&&!stopping&&(e==6||e==7||e==8||e==11||e==2||e==5)&&retries++<8')
+          def replace(a,b):
+              global s
+              assert s.count(a)==1, a
+              s=s.replace(a,b)
+          replace('int retries; boolean stopping;', 'int retries; boolean stopping=true;')
+          replace('if(!stopping&&(e==6||e==7||e==8)&&retries++<1){emit("retry","");new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(id==session&&!stopping)listen(lang);},500);return;}', 'if(!stopping&&(e==6||e==7||e==8||e==11||e==2||e==5||e==4||e==1)){emit("retry","");restart(lang,id,Math.min(5000,500L*(++retries)));return;}')
+          replace('result(b,"final");emit("end","");','result(b,"final");retries=0;if(!stopping){emit("retry","");restart(lang,id,500);}else emit("end","");')
+          replace(' void listen(String lang)', ' void restart(String lang,int id,long delay){new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{if(id==session&&!stopping)listen(lang);},delay);}\n void listen(String lang)')
+          replace('stopping=true;if(recognizer!=null)recognizer.stopListening();','stopping=true;pending=null;session++;if(recognizer!=null){recognizer.destroy();recognizer=null;}emit("end","");')
+          replace('if(recognizer!=null)recognizer.destroy(); final int id=++session;', 'final int id=++session;if(recognizer!=null){recognizer.destroy();recognizer=null;}')
           p.write_text(s)
           PY
       - uses: actions/setup-java@v4
@@ -146,15 +135,15 @@ jobs:
         run: gradle --no-daemon -Pandroid.useAndroidX=true :app:assembleDebug
       - name: Verify APK
         run: |
-          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.9.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.9.apk
-          sha256sum LinguaBridge-v0.9.apk > LinguaBridge-v0.9.apk.sha256
+          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.10.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.10.apk
+          sha256sum LinguaBridge-v0.10.apk > LinguaBridge-v0.10.apk.sha256
       - name: Publish test release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=linguabridge-v0.9
+          tag=linguabridge-v0.10
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.9 (test)' --notes 'Debug-signed test APK; On-device English translation with ML Kit for supported languages. First-use model download and device testing required.' --prerelease
+            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.10 (test)' --notes 'Debug-signed test APK; On-device English translation with ML Kit for supported languages. First-use model download and device testing required.' --prerelease
           fi
-          gh release upload "$tag" LinguaBridge-v0.9.apk LinguaBridge-v0.9.apk.sha256 --clobber
+          gh release upload "$tag" LinguaBridge-v0.10.apk LinguaBridge-v0.10.apk.sha256 --clobber
