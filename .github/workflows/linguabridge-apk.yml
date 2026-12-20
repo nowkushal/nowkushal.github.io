@@ -59,7 +59,7 @@ jobs:
           from pathlib import Path
           root=Path('LinguaBridgeAndroid/app')
           p=root/'build.gradle'
-          p.write_text(p.read_text().replace('versionCode 5','versionCode 11').replace("versionName '0.5'","versionName '0.11'")+"\ndependencies { implementation 'com.google.mlkit:translate:17.0.3' }\n")
+          p.write_text(p.read_text().replace('versionCode 5','versionCode 12').replace("versionName '0.5'","versionName '0.12'")+"\ndependencies { implementation 'com.google.mlkit:translate:17.0.3' }\n")
           p=root/'src/main/java/com/linguabridge/app/MainActivity.java'
           s=p.read_text()
           s=s.replace('class Bridge {','''class Bridge {
@@ -97,7 +97,7 @@ jobs:
           window.englishTranslationResult=(id,output,error)=>{if(id!==String(translationSeq)||$('voiceText')!==translationPanel)return;if(error.startsWith('@')){$('voiceResult').textContent=error.slice(1);return;}clearTimeout(translationTimer);translationPanel.value=error?'':output;$('voiceResult').textContent=error||'English translation complete.';if(error){const b=document.createElement('button');b.textContent='Retry translation';b.onclick=()=>{if(lastTranslation)requestEnglish(lastTranslation.lang,lastTranslation.input,lastTranslation.panel);};$('voiceResult').appendChild(b);}translationSeq++;};
           function useVoice(){''')
           s=s.replace("if(current==='Tamil to English'){$('tamilInput').value=t;showTamil();$('voiceResult').innerHTML=gloss(translateTamil(t));return;}","if(current==='Tamil to English'){$('voiceResult').textContent='English translation complete.';return;}")
-          s=s.replace('v0.5','v0.11')
+          s=s.replace('v0.5','v0.12')
           p.write_text(s)
           PY
       - name: Fix native session lifecycle
@@ -139,6 +139,27 @@ jobs:
           assert 'item.panel.value+=' in s
           p.write_text(s)
           PY
+      - name: Prevent partial recognition from duplicating final sentences
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('LinguaBridgeAndroid/app/src/main/java/com/linguabridge/app/MainActivity.java')
+          s=p.read_text()
+          old='public void onPartialResults(Bundle b){if(id==session)result(b,"partial");}'
+          assert s.count(old)==1
+          s=s.replace(old,'public void onPartialResults(Bundle b){}')
+          old='public void onResults(Bundle b){if(id==session){'
+          assert s.count(old)==1
+          s=s.replace(old,'boolean delivered=false; public void onResults(Bundle b){if(id==session&&!delivered){delivered=true;')
+          p.write_text(s)
+          p=Path('LinguaBridgeAndroid/app/src/main/assets/index.html')
+          s=p.read_text()
+          old="if(final){requestEnglish(r.lang||document.querySelector('#voiceLang')?.value||'ta-IN',final,requestPanel);}"
+          assert s.count(old)==1
+          s=s.replace(old,"if(final){requestEnglish(r.lang||document.querySelector('#voiceLang')?.value||'ta-IN',final,requestPanel);final='';}")
+          s=s.replace('No speech detected. Retrying once…','Reconnecting microphone…')
+          p.write_text(s)
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -156,15 +177,15 @@ jobs:
         run: gradle --no-daemon -Pandroid.useAndroidX=true :app:assembleDebug
       - name: Verify APK
         run: |
-          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.11.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.11.apk
-          sha256sum LinguaBridge-v0.11.apk > LinguaBridge-v0.11.apk.sha256
+          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.12.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.12.apk
+          sha256sum LinguaBridge-v0.12.apk > LinguaBridge-v0.12.apk.sha256
       - name: Publish test release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=linguabridge-v0.11
+          tag=linguabridge-v0.12
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.11 (test)' --notes 'Debug-signed test APK; On-device English translation with ML Kit for supported languages. First-use model download and device testing required.' --prerelease
+            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.12 (test)' --notes 'Debug-signed test APK; On-device English translation with ML Kit for supported languages. First-use model download and device testing required.' --prerelease
           fi
-          gh release upload "$tag" LinguaBridge-v0.11.apk LinguaBridge-v0.11.apk.sha256 --clobber
+          gh release upload "$tag" LinguaBridge-v0.12.apk LinguaBridge-v0.12.apk.sha256 --clobber
