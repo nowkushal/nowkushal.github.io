@@ -107,14 +107,14 @@ jobs:
           p=Path('LinguaBridgeAndroid/app/src/main/assets/index.html')
           s=p.read_text()
           # Wrap the existing controls and restart recognition after each completed session.
-          patch="""<script>
+          patch=r"""<script>
           (()=>{let active=false,timer=null,accumulated='',lastOutput='',observer=null;
-          const cancel=()=>{active=false;clearTimeout(timer);};
+          const cancel=()=>{active=false;clearTimeout(timer);timer=null;};
           document.addEventListener('click',e=>{
             const b=e.target.closest('button');if(!b)return;
             const label=b.textContent.trim().toLowerCase();
             if(label==='start microphone'){active=true;accumulated='';lastOutput='';}
-            if(label==='stop microphone'||label==='clear')cancel();
+            if(label==='stop microphone')cancel();if(label==='clear'){accumulated='';lastOutput='';}
           },true);
           document.addEventListener('visibilitychange',()=>{if(document.hidden){cancel();if(window.NativeSpeech&&NativeSpeech.stop)NativeSpeech.stop();}});
           const tick=()=>{
@@ -132,8 +132,7 @@ jobs:
           };setInterval(tick,250);
           })();
           </script>"""
-          assert '</body>' in s
-          p.write_text(s.replace('</body>',patch+'</body>'))
+          p.write_text(s+'\n'+patch)
           PY
       - uses: actions/setup-java@v4
         with:
