@@ -53,6 +53,51 @@ jobs:
           s=s.replace('v0.5','v0.5')
           p.write_text(s)
           PY
+      - name: Add on-device English translation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('LinguaBridgeAndroid/app')
+          p=root/'build.gradle'
+          p.write_text(p.read_text().replace('versionCode 5','versionCode 6').replace("versionName '0.5'","versionName '0.6'")+"\ndependencies { implementation 'com.google.mlkit:translate:17.0.3' }\n")
+          p=root/'src/main/java/com/linguabridge/app/MainActivity.java'
+          s=p.read_text()
+          s=s.replace('class Bridge {','''class Bridge {
+          @JavascriptInterface public void translate(String lang,String input,String requestId){
+            runOnUiThread(()->{
+              String source=lang.split("-")[0];
+              if(source.equals("en")){translationResult(requestId,input,"");return;}
+              if(!com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages().contains(source)){translationResult(requestId,"","English translation is not supported for this language by the installed translation engine.");return;}
+              try {
+                com.google.mlkit.nl.translate.TranslatorOptions opts=new com.google.mlkit.nl.translate.TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage("en").build();
+                com.google.mlkit.nl.translate.Translator tr=com.google.mlkit.nl.translate.Translation.getClient(opts);
+                tr.downloadModelIfNeeded(new com.google.mlkit.common.model.DownloadConditions.Builder().build()).addOnSuccessListener(v->tr.translate(input).addOnSuccessListener(out->{translationResult(requestId,out,"");tr.close();}).addOnFailureListener(e->{translationResult(requestId,"","Translation failed. Please retry.");tr.close();})).addOnFailureListener(e->{translationResult(requestId,"","Language model download failed. Check internet connection and retry.");tr.close();});
+              }catch(Exception e){translationResult(requestId,"","Translation unavailable.");}
+            });
+          }
+          ''')
+          s=s.replace(' void emit(String kind', ''' void translationResult(String id,String output,String error){web.evaluateJavascript("window.englishTranslationResult("+JSONObject.quote(id)+","+JSONObject.quote(output)+","+JSONObject.quote(error)+")",null);}
+          void emit(String kind''')
+          p.write_text(s)
+          p=root/'src/main/assets/index.html'
+          s=p.read_text()
+          s=s.replace('Non-Tamil languages support transcription testing only. Tamil dictionary translation remains limited.','English translation runs on your device. First use may download a language model over the internet. Some selected speech languages are not supported by the translation engine.')
+          s=s.replace('Speech transcript (editable)','English translation').replace('Your spoken words appear here','English translation appears here').replace('id="voiceText" placeholder','id="voiceText" readonly placeholder')
+          s=s.replace("let final=$('voiceText').value.trim();","let final='';$('voiceText').value='';const requestPanel=$('voiceText');")
+          old="$('voiceText').value=final+(interim?' '+interim:'');if(current==='Tamil to English'){$('tamilInput').value=$('voiceText').value;showTamil();}"
+          assert old in s
+          s=s.replace(old,"if(final){requestEnglish(r.lang,final,requestPanel);}")
+          s=s.replace("$('voiceStatus').textContent='Recognition ended. Start again to continue.'","$('voiceStatus').textContent='Recognition ended. Start again to continue.'")
+          s=s.replace("onclick=\"$('voiceText').value='';$('voiceResult').textContent=''\"","onclick=\"clearEnglish()\"")
+          s=s.replace('function useVoice(){', '''let translationSeq=0,translationPanel=null;
+          function clearEnglish(){translationSeq++;$('voiceText').value='';$('voiceResult').textContent='';}
+          function requestEnglish(lang,input,panel){const id=String(++translationSeq);translationPanel=panel;panel.value='';$('voiceResult').textContent='Translating to English… First use may download a language model.';if(window.NativeSpeech&&NativeSpeech.translate){NativeSpeech.translate(lang,input,id);}else{window.englishTranslationResult(id,lang.startsWith('en')?input:'',lang.startsWith('en')?'':'Translation requires the Android app.');}}
+          window.englishTranslationResult=(id,output,error)=>{if(id!==String(translationSeq)||$('voiceText')!==translationPanel)return;translationPanel.value=error?'':output;$('voiceResult').textContent=error||'English translation complete.';};
+          function useVoice(){''')
+          s=s.replace("if(current==='Tamil to English'){$('tamilInput').value=t;showTamil();$('voiceResult').innerHTML=gloss(translateTamil(t));return;}","if(current==='Tamil to English'){$('voiceResult').textContent='English translation complete.';return;}")
+          s=s.replace('v0.5','v0.6')
+          p.write_text(s)
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -70,15 +115,15 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         run: |
-          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.5.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.5.apk
-          sha256sum LinguaBridge-v0.5.apk > LinguaBridge-v0.5.apk.sha256
+          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.6.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.6.apk
+          sha256sum LinguaBridge-v0.6.apk > LinguaBridge-v0.6.apk.sha256
       - name: Publish test release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=linguabridge-v0.5
+          tag=linguabridge-v0.6
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.5 (test)' --notes 'Debug-signed test APK; Expanded speech locale selection, signal meter and bounded retry; Tamil dictionary translation only. Device testing required.' --prerelease
+            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.6 (test)' --notes 'Debug-signed test APK; On-device English translation with ML Kit for supported languages. First-use model download and device testing required.' --prerelease
           fi
-          gh release upload "$tag" LinguaBridge-v0.5.apk LinguaBridge-v0.5.apk.sha256 --clobber
+          gh release upload "$tag" LinguaBridge-v0.6.apk LinguaBridge-v0.6.apk.sha256 --clobber
