@@ -1,0 +1,50 @@
+name: Build LinguaBridge Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - LinguaBridge_GitHub_APK_Build.zip
+      - LinguaBridgeAndroid/**
+permissions:
+  contents: write
+concurrency:
+  group: linguabridge-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract supplied Android source if needed
+        run: |
+          if [ ! -f LinguaBridgeAndroid/app/build.gradle ]; then
+            unzip -o LinguaBridge_GitHub_APK_Build.zip 'LinguaBridgeAndroid/*'
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compile APK
+        working-directory: LinguaBridgeAndroid
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK
+        run: |
+          cp LinguaBridgeAndroid/app/build/outputs/apk/debug/app-debug.apk LinguaBridge-v0.4.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LinguaBridge-v0.4.apk
+          sha256sum LinguaBridge-v0.4.apk > LinguaBridge-v0.4.apk.sha256
+      - name: Publish test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=linguabridge-v0.4
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title 'LinguaBridge AI v0.4 (test)' --notes 'Debug-signed test APK; limited dictionary translation and device-dependent speech recognition.' --prerelease
+          fi
+          gh release upload "$tag" LinguaBridge-v0.4.apk LinguaBridge-v0.4.apk.sha256 --clobber
